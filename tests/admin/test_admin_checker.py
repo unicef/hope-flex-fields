@@ -222,9 +222,9 @@ def test_datachecker_unique_field(app, record):
     url = reverse("admin:hope_flex_fields_datachecker_add")
     res = app.get(url)
     res.forms["datachecker_form"]["name"] = "DC #1"
-    res.forms["datachecker_form"]["members-0-fieldset"] = Fieldset.objects.first().pk
+    res.forms["datachecker_form"]["members-0-fieldset"].force_value(Fieldset.objects.first().pk)
     res.forms["datachecker_form"]["members-0-prefix"] = "pr_"
-    res.forms["datachecker_form"]["members-1-fieldset"] = Fieldset.objects.first().pk
+    res.forms["datachecker_form"]["members-1-fieldset"].force_value(Fieldset.objects.first().pk)
     res.forms["datachecker_form"]["members-1-prefix"] = "pr_%s"
     res = res.forms["datachecker_form"].submit()
     assert res.status_code == 200
@@ -304,9 +304,9 @@ def test_datachecker_multiple_identity_fields_rejected(app, two_identity_fieldse
     url = reverse("admin:hope_flex_fields_datachecker_add")
     res = app.get(url)
     res.forms["datachecker_form"]["name"] = "DC-MultiID"
-    res.forms["datachecker_form"]["members-0-fieldset"] = fs1.pk
+    res.forms["datachecker_form"]["members-0-fieldset"].force_value(fs1.pk)
     res.forms["datachecker_form"]["members-0-prefix"] = "a_"
-    res.forms["datachecker_form"]["members-1-fieldset"] = fs2.pk
+    res.forms["datachecker_form"]["members-1-fieldset"].force_value(fs2.pk)
     res.forms["datachecker_form"]["members-1-prefix"] = "b_"
     res = res.forms["datachecker_form"].submit()
 
@@ -320,7 +320,7 @@ def test_datachecker_single_identity_field_accepted(app, two_identity_fieldsets)
     url = reverse("admin:hope_flex_fields_datachecker_add")
     res = app.get(url)
     res.forms["datachecker_form"]["name"] = "DC-SingleID"
-    res.forms["datachecker_form"]["members-0-fieldset"] = fs1.pk
+    res.forms["datachecker_form"]["members-0-fieldset"].force_value(fs1.pk)
     res.forms["datachecker_form"]["members-0-prefix"] = "a_"
     res = res.forms["datachecker_form"].submit()
 
@@ -366,3 +366,30 @@ def test_datachecker_deleted_inline_skips_identity_check(app, dc_with_two_identi
 
     assert b"Only one IdentityField is allowed per DataChecker" not in res.content
     assert res.status_code in (200, 302)
+
+
+def test_datachecker_fieldset_uses_autocomplete(app, record):
+    url = reverse("admin:hope_flex_fields_datachecker_change", args=[record.pk])
+    res = app.get(url)
+    select = res.forms["datachecker_form"]["members-0-fieldset"]
+    assert "admin-autocomplete" in select.attrs["class"]
+    assert select.attrs["data-field-name"] == "fieldset"
+    # Only the selected fieldset is rendered; the rest are fetched on demand.
+    selected = record.members.order_by("order").first().fieldset_id
+    assert [value for value, _, _ in select.options if value] == [str(selected)]
+
+
+def test_fieldset_autocomplete_sorted_by_name(app):
+    from testutils.factories import FieldsetFactory  # noqa
+
+    for name in ("Zeta", "Alpha", "Mid"):
+        FieldsetFactory(name=name)
+    url = reverse("admin:autocomplete")
+    params = {"app_label": "hope_flex_fields", "model_name": "datacheckerfieldset", "field_name": "fieldset"}
+    res = app.get(url, params)
+    names = [r["text"] for r in res.json["results"]]
+    assert names == sorted(names)
+    assert {"Zeta", "Alpha", "Mid"} <= set(names)
+
+    res = app.get(url, {**params, "term": "zet"})
+    assert [r["text"] for r in res.json["results"]] == ["Zeta"]
