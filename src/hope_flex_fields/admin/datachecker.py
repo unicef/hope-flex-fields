@@ -73,6 +73,7 @@ class DataCheckerFieldsetTabularInline(TabularInline):
     formset = DataCheckerFieldsetFormset
     form = DataCheckerFieldsetForm
     fields = ("fieldset", "prefix", "order", "override_group_default_value", "group")
+    autocomplete_fields = ("fieldset",)
 
     def get_ordering(self, request):
         return ["order"]
