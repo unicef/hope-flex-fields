@@ -5,6 +5,7 @@ from django.urls import reverse
 from unittest.mock import patch
 
 import pytest
+from demo.apps import MyHandler
 from strategy_field.utils import fqn
 from testutils.factories import FieldDefinitionFactory
 
@@ -97,6 +98,64 @@ def test_fields_change_type(app, record):
         "required": False,
         "help_text": "",
     }
+
+
+@pytest.mark.parametrize(
+    ("attrs", "error"),
+    [
+        ("{", "Enter a valid JSON."),
+        ('"{}"', "Attributes must be a JSON object."),
+    ],
+)
+def test_configure_rejects_invalid_json(app, record, attrs: str, error: str):
+    original_attrs = record.attrs
+    url = reverse("admin:hope_flex_fields_fielddefinition_configure", args=[record.pk])
+    form = app.get(url).forms["config-form"]
+    form["fld-attrs"] = attrs
+
+    res = form.submit()
+
+    assert res.context["form1"].errors["attrs"] == [error]
+    record.refresh_from_db()
+    assert record.attrs == original_attrs
+
+
+@pytest.mark.parametrize("valid", [True, False], ids=["commit", "rollback"])
+def test_configure_strategy(app, mocked_responses, valid: bool):
+    mocked_responses.add(
+        mocked_responses.GET,
+        "http://test.org/data/",
+        json={"choices": ["a", "b"]},
+    )
+    record = FieldDefinitionFactory(
+        field_type=forms.ChoiceField,
+        attrs={"required": False},
+        attributes_strategy=fqn(MyHandler),
+        strategy_config={"url": "http://test.org/old/"},
+    )
+    record.refresh_from_db()
+    original_attrs = record.attrs
+    original_config = record.strategy_config
+    attrs = {"required": True}
+    if not valid:
+        attrs["invalid_attr"] = True
+
+    url = reverse("admin:hope_flex_fields_fielddefinition_configure", args=[record.pk])
+    form = app.get(url).forms["config-form"]
+    form["fld-attrs"] = json.dumps(attrs)
+    form["stg-url"] = "http://test.org/new/"
+
+    res = form.submit()
+    record.refresh_from_db()
+
+    if valid:
+        assert res.status_code == 302
+        assert record.attrs == original_attrs | attrs
+        assert record.strategy_config == {"url": "http://test.org/new/"}
+    else:
+        assert "Field definition cannot be validated:" in res.context["form1"].non_field_errors()[0]
+        assert record.attrs == original_attrs
+        assert record.strategy_config == original_config
 
 
 def test_test_method_exception_handling(app):

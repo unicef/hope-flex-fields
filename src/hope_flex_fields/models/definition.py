@@ -94,12 +94,16 @@ class FieldDefinition(AbstractField):
     def natural_key(self):
         return (self.name,)
 
-    def clean(self):
+    def clean(self) -> None:
+        """Validate field definition attributes."""
         self.name = str(self.name)
+        if not isinstance(self.attrs, dict):
+            raise ValidationError(_("Attributes must be a JSON object."))
+
         try:
             self.get_field()
-        except TypeError:
-            raise ValidationError("Field definition cannot be validated")
+        except TypeError as e:
+            raise ValidationError(f"Field definition cannot be validated: {e}") from e
 
     def save(
         self,
