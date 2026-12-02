@@ -68,7 +68,7 @@ class AbstractField(models.Model):
     def attributes(self, value):
         raise NotImplementedError
 
-    def validate_attrs(self) -> None:
+    def validate_stored_attrs(self) -> None:
         """Validate stored field attributes."""
         if not isinstance(self.attrs, dict):
             raise ValidationError(_("Attributes must be a JSON object."))

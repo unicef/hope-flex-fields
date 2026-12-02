@@ -34,22 +34,23 @@ def test_get_field_with_exception(db):
 
 
 @pytest.mark.parametrize("attrs", ["{}", [], None, 0, 1.5, False])
-def test_validate_attrs_rejects_non_mapping(attrs: object):
-    flexfield = FlexFieldFactory.build(attrs=attrs)
+def test_full_clean_rejects_non_mapping(attrs: object):
+    flexfield = FlexFieldFactory(definition__field_type=forms.CharField)
+    flexfield.attrs = attrs
 
     with pytest.raises(ValidationError, match="Attributes must be a JSON object"):
-        flexfield.validate_attrs()
+        flexfield.full_clean()
 
 
 @pytest.mark.parametrize("label", [123, False])
-def test_validate_attrs_rejects_invalid_label(label: object):
-    flexfield = FlexFieldFactory.build(attrs={"label": label})
+def test_full_clean_rejects_invalid_label(label: object):
+    flexfield = FlexFieldFactory(definition__field_type=forms.CharField, attrs={"label": label})
 
     with pytest.raises(ValidationError, match="Label must be a string or null"):
-        flexfield.validate_attrs()
+        flexfield.full_clean()
 
 
 @pytest.mark.parametrize("label", [None, "Document number"])
-def test_validate_attrs_accepts_label(label: str | None):
-    flexfield = FlexFieldFactory.build(definition__field_type=forms.CharField, attrs={"label": label})
-    flexfield.validate_attrs()
+def test_full_clean_accepts_label(label: str | None):
+    flexfield = FlexFieldFactory(definition__field_type=forms.CharField, attrs={"label": label})
+    flexfield.full_clean()

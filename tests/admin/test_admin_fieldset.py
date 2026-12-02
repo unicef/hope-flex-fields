@@ -98,12 +98,25 @@ def test_fieldset_create_from_content_type(app, record, model_class):
     assert fs.fields.exists()
 
 
-def test_all_fields_method_inlineformset_factory(app, record):
-    url = reverse("admin:hope_flex_fields_fieldset_all_fields", args=[record.pk])
+@pytest.mark.parametrize("name", ["int", "float"], ids=["legacy", "other"])
+def test_all_fields_method_inlineformset_factory(app, record, name: str):
+    legacy = record.fields.get(name="int")
+    legacy.attrs = "{}"
+    legacy.save(update_fields=["attrs"])
 
+    url = reverse("admin:hope_flex_fields_fieldset_all_fields", args=[record.pk])
     res = app.get(url)
     assert res.status_code == 200
     assert "formset" in res.context
+
+    form = next(f for f in res.forms.values() if "fields-INITIAL_FORMS" in f.fields)
+    prefix = next(f.prefix for f in res.context["formset"].initial_forms if f.instance.name == name)
+    form[f"{prefix}-name"] = "renamed"
+
+    assert form.submit().status_code == 302
+    assert record.fields.filter(name="renamed").exists()
+    legacy.refresh_from_db()
+    assert legacy.attrs == "{}"
 
 
 def test_all_fields_duplicate_name_validation(app, record):
