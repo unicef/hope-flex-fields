@@ -3,6 +3,9 @@ from django.core.exceptions import ValidationError
 from unittest.mock import patch
 
 import pytest
+from testutils.factories import FlexFieldFactory
+
+pytestmark = pytest.mark.django_db
 
 
 def test_validate_attrs_with_exception(db):
@@ -28,3 +31,11 @@ def test_get_field_with_exception(db):
         with pytest.raises(FlexFieldCreationError) as exc_info:
             flexfield.get_field()
         assert "Error creating field for FlexField exception_field" in str(exc_info.value)
+
+
+@pytest.mark.parametrize("attrs", ["{}", [], None, 0, 1.5, False])
+def test_validate_attrs_rejects_non_mapping(attrs: object):
+    flexfield = FlexFieldFactory.build(attrs=attrs)
+
+    with pytest.raises(ValidationError, match="Attributes must be a JSON object"):
+        flexfield.validate_attrs()

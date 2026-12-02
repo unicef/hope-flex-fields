@@ -94,6 +94,12 @@ class FlexFieldForm(ModelForm):
             "master",
         )
 
+    def clean_attrs(self) -> object:
+        """Use empty overrides when no attributes are provided."""
+        if self["attrs"].data in (None, "", {}):
+            return {}
+        return self.cleaned_data["attrs"]
+
 
 class FieldsetForm(ModelForm):
     class Meta:

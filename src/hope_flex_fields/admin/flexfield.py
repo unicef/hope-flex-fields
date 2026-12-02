@@ -1,6 +1,9 @@
+from typing import Any
+
 from django import forms
 from django.contrib import messages
 from django.contrib.admin import ModelAdmin, TabularInline, register
+from django.http import HttpRequest
 from django.shortcuts import render
 
 from admin_extra_buttons.decorators import button
@@ -42,9 +45,10 @@ class FlexFieldAdmin(ExtraButtonsMixin, ModelAdmin):
             return ["master"]
         return self.readonly_fields
 
-    def get_changeform_initial_data(self, request):
+    def get_changeform_initial_data(self, request: HttpRequest) -> dict[str, Any]:
+        """Initialize empty attribute overrides."""
         initial = super().get_changeform_initial_data(request)
-        initial["attrs"] = "{}"
+        initial["attrs"] = {}
         return initial
 
     @button()
