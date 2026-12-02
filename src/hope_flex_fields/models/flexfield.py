@@ -85,9 +85,7 @@ class FlexField(AbstractField):
 
     def validate_attrs(self) -> None:
         """Validate field attribute overrides."""
-        if not isinstance(self.attrs, dict):
-            raise ValidationError(_("Attributes must be a JSON object."))
-
+        super().validate_attrs()
         try:
             self.get_field()
         except Exception as e:  # noqa

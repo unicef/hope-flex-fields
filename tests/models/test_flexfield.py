@@ -39,3 +39,17 @@ def test_validate_attrs_rejects_non_mapping(attrs: object):
 
     with pytest.raises(ValidationError, match="Attributes must be a JSON object"):
         flexfield.validate_attrs()
+
+
+@pytest.mark.parametrize("label", [123, False])
+def test_validate_attrs_rejects_invalid_label(label: object):
+    flexfield = FlexFieldFactory.build(attrs={"label": label})
+
+    with pytest.raises(ValidationError, match="Label must be a string or null"):
+        flexfield.validate_attrs()
+
+
+@pytest.mark.parametrize("label", [None, "Document number"])
+def test_validate_attrs_accepts_label(label: str | None):
+    flexfield = FlexFieldFactory.build(definition__field_type=forms.CharField, attrs={"label": label})
+    flexfield.validate_attrs()

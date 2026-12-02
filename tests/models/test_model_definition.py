@@ -47,9 +47,15 @@ def test_get_from_django_field(db, form_field):
     assert FieldDefinition.objects.get_from_django_field(form_field)
 
 
-@pytest.mark.parametrize("attrs", ["", [["min_value", 1]], None, 42, False])
-def test_validate_attrs_rejects_non_mapping(attrs: object):
+@pytest.mark.parametrize(
+    ("attrs", "error"),
+    [
+        ([["min_value", 1]], "Attributes must be a JSON object"),
+        ({"label": 123}, "Label must be a string or null"),
+    ],
+)
+def test_validate_attrs(attrs: object, error: str):
     fd = FieldDefinitionFactory.build(field_type=forms.IntegerField, attrs=attrs)
 
-    with pytest.raises(ValidationError, match="Attributes must be a JSON object"):
+    with pytest.raises(ValidationError, match=error):
         fd.clean()

@@ -97,9 +97,7 @@ class FieldDefinition(AbstractField):
     def clean(self) -> None:
         """Validate field definition attributes."""
         self.name = str(self.name)
-        if not isinstance(self.attrs, dict):
-            raise ValidationError(_("Attributes must be a JSON object."))
-
+        self.validate_attrs()
         try:
             self.get_field()
         except TypeError as e:
