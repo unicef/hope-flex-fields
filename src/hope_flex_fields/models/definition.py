@@ -94,12 +94,14 @@ class FieldDefinition(AbstractField):
     def natural_key(self):
         return (self.name,)
 
-    def clean(self):
+    def clean(self) -> None:
+        """Validate field definition attributes."""
         self.name = str(self.name)
+        self.validate_stored_attrs()
         try:
             self.get_field()
-        except TypeError:
-            raise ValidationError("Field definition cannot be validated")
+        except TypeError as e:
+            raise ValidationError(f"Field definition cannot be validated: {e}") from e
 
     def save(
         self,

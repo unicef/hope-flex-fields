@@ -4,6 +4,7 @@ from typing import Any, Generator, Iterable, TYPE_CHECKING
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.text import slugify
+from django.utils.translation import gettext as _
 
 from django_regex.fields import RegexField
 from django_regex.validators import RegexValidator
@@ -66,6 +67,13 @@ class AbstractField(models.Model):
     @attributes.setter
     def attributes(self, value):
         raise NotImplementedError
+
+    def validate_stored_attrs(self) -> None:
+        """Validate stored field attributes."""
+        if not isinstance(self.attrs, dict):
+            raise ValidationError(_("Attributes must be a JSON object."))
+        if (label := self.attrs.get("label")) is not None and not isinstance(label, str):
+            raise ValidationError(_("Label must be a string or null."))
 
 
 class ValidatorMixin:

@@ -1,3 +1,4 @@
+from typing import Any
 import json
 from json import JSONDecodeError
 
@@ -7,7 +8,8 @@ from django.contrib.admin import ModelAdmin, register
 from django.core.exceptions import ValidationError
 from django.core.serializers.base import DeserializationError
 from django.core.validators import FileExtensionValidator
-from django.http import HttpResponse, HttpResponseRedirect
+from django.db.transaction import atomic
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.deconstruct import deconstructible
@@ -59,11 +61,12 @@ class ConfigurationForm(forms.Form):
         self.instance: FieldDefinition = kwargs.pop("instance")
         super().__init__(*args, **kwargs)
 
-    def clean(self):
-        value = self.cleaned_data["attrs"]
-        value = self.instance.get_default_attributes() | value
-        self.cleaned_data["attrs"] = value
-        return self.cleaned_data
+    def clean_attrs(self) -> dict[str, Any]:
+        """Validate and merge field attributes."""
+        attrs = self.cleaned_data["attrs"]
+        if not isinstance(attrs, dict):
+            raise ValidationError(_("Attributes must be a JSON object."))
+        return self.instance.get_default_attributes() | attrs
 
     def save(self):
         self.instance.attrs = self.cleaned_data["attrs"]
@@ -133,7 +136,8 @@ class FieldDefinitionAdmin(ExtraButtonsMixin, ModelAdmin):
         return render(request, "admin/hope_flex_fields/import_config.html", ctx)
 
     @button()
-    def configure(self, request, pk):
+    def configure(self, request: HttpRequest, pk: str) -> HttpResponse:
+        """Validate and save field and strategy configuration atomically."""
         ctx = self.get_common_context(request, pk, title="Configure")
         if request.method == "POST":
             form1 = ConfigurationForm(request.POST, instance=self.object, prefix="fld")
@@ -144,24 +148,25 @@ class FieldDefinitionAdmin(ExtraButtonsMixin, ModelAdmin):
                 prefix="stg",
             )
             if form1.is_valid() and form2.is_valid():
-                form1.save()
-                form2.save()
-                self.object.refresh_from_db()
                 try:
-                    self.object.get_field()
-                    self.object.validated = True
+                    with atomic():
+                        form1.save()
+                        form2.save()
+                        self.object.refresh_from_db()
+                        self.object.clean()
+                        self.object.validated = True
+                        self.object.save()
                 except ValidationError as e:
-                    self.message_user(request, str(e), messages.ERROR)
-                    self.object.validated = False
-                self.object.save()
-
-                self.message_user(request, "Configuration successfully saved.")
-                return HttpResponseRedirect(
-                    reverse(
-                        "admin:hope_flex_fields_fielddefinition_change",
-                        args=[self.object.id],
+                    self.object.refresh_from_db()
+                    form1.add_error(None, e.messages)
+                else:
+                    self.message_user(request, "Configuration successfully saved.")
+                    return HttpResponseRedirect(
+                        reverse(
+                            "admin:hope_flex_fields_fielddefinition_change",
+                            args=[self.object.id],
+                        )
                     )
-                )
         else:
             form1 = ConfigurationForm(instance=self.object, initial={"attrs": self.object.attrs}, prefix="fld")
             form2 = self.object.attributes_strategy.config_class(
