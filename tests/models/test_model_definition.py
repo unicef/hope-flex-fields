@@ -58,4 +58,4 @@ def test_validate_attrs(attrs: object, error: str):
     fd = FieldDefinitionFactory.build(field_type=forms.IntegerField, attrs=attrs)
 
     with pytest.raises(ValidationError, match=error):
-        fd.clean()
+        fd.clean_fields()

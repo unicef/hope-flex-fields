@@ -1,6 +1,5 @@
 import json
 import logging
-from collections.abc import Collection
 
 from django import forms
 from django.core.exceptions import ValidationError
@@ -90,12 +89,6 @@ class FlexField(AbstractField):
             self.get_field()
         except Exception as e:  # noqa
             raise ValidationError(e)
-
-    def clean_fields(self, exclude: Collection[str] | None = None) -> None:
-        """Validate stored attributes unless excluded."""
-        super().clean_fields(exclude=exclude)
-        if "attrs" not in (exclude or ()):
-            self.validate_stored_attrs()
 
     def clean(self):
         self.name = namefy(str(self.name))

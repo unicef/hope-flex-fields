@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Collection
 from typing import Any, Generator, Iterable, TYPE_CHECKING
 
 from django.core.exceptions import ValidationError
@@ -67,6 +68,12 @@ class AbstractField(models.Model):
     @attributes.setter
     def attributes(self, value):
         raise NotImplementedError
+
+    def clean_fields(self, exclude: Collection[str] | None = None) -> None:
+        """Validate stored attributes unless excluded."""
+        super().clean_fields(exclude=exclude)
+        if "attrs" not in (exclude or ()):
+            self.validate_stored_attrs()
 
     def validate_stored_attrs(self) -> None:
         """Validate stored field attributes."""

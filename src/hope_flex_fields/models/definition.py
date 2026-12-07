@@ -97,7 +97,6 @@ class FieldDefinition(AbstractField):
     def clean(self) -> None:
         """Validate field definition attributes."""
         self.name = str(self.name)
-        self.validate_stored_attrs()
         try:
             self.get_field()
         except TypeError as e:

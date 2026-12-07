@@ -100,6 +100,21 @@ def test_fields_change_type(app, record):
     }
 
 
+def test_fields_update_legacy_label(app):
+    record = FieldDefinitionFactory(field_type=forms.IntegerField, attrs={"label": 123})
+    original_attrs = record.attrs
+    url = reverse("admin:hope_flex_fields_fielddefinition_change", args=[record.pk])
+    form = app.get(url).forms["fielddefinition_form"]
+    form["description"] = "Updated description"
+
+    res = form.submit("_continue")
+
+    assert res.status_code == 302
+    record.refresh_from_db()
+    assert record.description == "Updated description"
+    assert record.attrs == original_attrs
+
+
 @pytest.mark.parametrize(
     ("attrs", "error"),
     [
@@ -116,6 +131,19 @@ def test_configure_rejects_invalid_json(app, record, attrs: str, error: str):
     res = form.submit()
 
     assert res.context["form1"].errors["attrs"] == [error]
+    record.refresh_from_db()
+    assert record.attrs == original_attrs
+
+
+def test_configure_rejects_invalid_label(app, record):
+    original_attrs = record.attrs
+    url = reverse("admin:hope_flex_fields_fielddefinition_configure", args=[record.pk])
+    form = app.get(url).forms["config-form"]
+    form["fld-attrs"] = json.dumps(original_attrs | {"label": 123})
+
+    res = form.submit()
+
+    assert res.context["form1"].non_field_errors() == ["Label must be a string or null."]
     record.refresh_from_db()
     assert record.attrs == original_attrs
 
