@@ -73,7 +73,10 @@ class AbstractField(models.Model):
         """Validate stored attributes unless excluded."""
         super().clean_fields(exclude=exclude)
         if "attrs" not in (exclude or ()):
-            self.validate_stored_attrs()
+            try:
+                self.validate_stored_attrs()
+            except ValidationError as e:
+                raise ValidationError({"attrs": e}) from e
 
     def validate_stored_attrs(self) -> None:
         """Validate stored field attributes."""

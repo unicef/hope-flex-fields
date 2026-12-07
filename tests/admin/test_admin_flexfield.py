@@ -90,7 +90,7 @@ def test_fields_reject_invalid_attrs(app, record, attrs: str):
 
     res = form.submit()
 
-    assert "Attributes must be a JSON object." in res.context["adminform"].form.non_field_errors()
+    assert res.context["adminform"].form.errors == {"attrs": ["Attributes must be a JSON object."]}
     record.refresh_from_db()
     assert record.attrs == {}
 
