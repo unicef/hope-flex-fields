@@ -120,12 +120,20 @@ def test_configure_rejects_invalid_json(app, record, attrs: str, error: str):
     assert record.attrs == original_attrs
 
 
-@pytest.mark.parametrize("valid", [True, False], ids=["commit", "rollback"])
-def test_configure_strategy(app, mocked_responses, valid: bool):
+@pytest.mark.parametrize(
+    ("valid", "strategy_error"),
+    [
+        (True, False),
+        (False, False),
+        (True, True),
+    ],
+    ids=["commit", "rollback", "strategy-error"],
+)
+def test_configure_strategy(app, mocked_responses, valid: bool, strategy_error: bool):
     mocked_responses.add(
         mocked_responses.GET,
         "http://test.org/data/",
-        json={"choices": ["a", "b"]},
+        json={} if strategy_error else {"choices": ["a", "b"]},
     )
     record = FieldDefinitionFactory(
         field_type=forms.ChoiceField,
@@ -133,6 +141,8 @@ def test_configure_strategy(app, mocked_responses, valid: bool):
         attributes_strategy=fqn(MyHandler),
         strategy_config={"url": "http://test.org/old/"},
     )
+    record.validated = not valid or strategy_error
+    record.save(update_fields=["validated"])
     record.refresh_from_db()
     original_attrs = record.attrs
     original_config = record.strategy_config
@@ -152,10 +162,12 @@ def test_configure_strategy(app, mocked_responses, valid: bool):
         assert res.status_code == 302
         assert record.attrs == original_attrs | attrs
         assert record.strategy_config == {"url": "http://test.org/new/"}
+        assert record.validated == (not strategy_error)
     else:
         assert "Field definition cannot be validated:" in res.context["form1"].non_field_errors()[0]
         assert record.attrs == original_attrs
         assert record.strategy_config == original_config
+        assert record.validated is True
 
 
 def test_test_method_exception_handling(app):

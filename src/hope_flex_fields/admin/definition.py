@@ -153,9 +153,9 @@ class FieldDefinitionAdmin(ExtraButtonsMixin, ModelAdmin):
                         form1.save()
                         form2.save()
                         self.object.refresh_from_db()
-                        self.object.clean()
                         self.object.validated = True
-                        self.object.save()
+                        self.object.clean()
+                        self.object.save(update_fields=["validated", "last_modified", "slug"])
                 except ValidationError as e:
                     self.object.refresh_from_db()
                     form1.add_error(None, e.messages)
