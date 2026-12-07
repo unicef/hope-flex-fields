@@ -37,6 +37,7 @@ def fs(db):
         ("true", "document_number"),
         ([], "document_number"),
         (42, "document_number"),
+        ({"label": 123}, "123"),
     ],
     ids=[
         "json_string",
@@ -50,9 +51,10 @@ def fs(db):
         "json_boolean",
         "list",
         "integer",
+        "numeric_label",
     ],
 )
-def test_get_form_class_accepts_non_mapping_attributes(fs, attrs: object, expected_label: str):
+def test_get_form_class_accepts_legacy_attributes(fs, attrs: object, expected_label: str):
     field = fs.fields.get(name="document_number")
     field.attrs = attrs
     field.save(update_fields=["attrs"])

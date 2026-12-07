@@ -2,6 +2,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 
 import pytest
+from testutils.factories import FieldDefinitionFactory
 
 
 def test_validate_attributes(db):
@@ -44,3 +45,17 @@ def test_get_from_django_field(db, form_field):
     from hope_flex_fields.models import FieldDefinition  # noqa
 
     assert FieldDefinition.objects.get_from_django_field(form_field)
+
+
+@pytest.mark.parametrize(
+    ("attrs", "error"),
+    [
+        ([["min_value", 1]], "Attributes must be a JSON object"),
+        ({"label": 123}, "Label must be a string or null"),
+    ],
+)
+def test_validate_attrs(attrs: object, error: str):
+    fd = FieldDefinitionFactory.build(field_type=forms.IntegerField, attrs=attrs)
+
+    with pytest.raises(ValidationError, match=error):
+        fd.clean_fields()

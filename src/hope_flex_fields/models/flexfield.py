@@ -83,7 +83,8 @@ class FlexField(AbstractField):
         """
         return issubclass(self.definition.field_type, forms.FileField)
 
-    def validate_attrs(self):
+    def validate_attrs(self) -> None:
+        """Validate field attribute overrides."""
         try:
             self.get_field()
         except Exception as e:  # noqa

@@ -19,6 +19,7 @@ def record(db):
         regex=".*",
         validation="true",
     )
+
     return FlexFieldFactory(definition=fd, name="int")
 
 
@@ -48,7 +49,7 @@ def test_fields_create(app):
     res = form.submit()
     assert res.status_code == 302
     obj: FlexField = FlexField.objects.get(name="int")
-    assert obj.attributes == "{}"
+    assert obj.attributes == {}
 
 
 def test_fields_create_and_update(app, record):
@@ -66,7 +67,7 @@ def test_fields_create_and_update(app, record):
     assert res.status_code == 302, res.context["adminform"].form.errors
     res = res.follow()
     form = res.forms["flexfield_form"]
-    assert form["attrs"].value == '"{}"'
+    assert form["attrs"].value == "{}"
 
     form["attrs"] = '{"max_value": 1, "min_value": 10, "required": false, "help_text": ""}'
     res = form.submit("_continue")
@@ -79,6 +80,32 @@ def test_fields_create_and_update(app, record):
         "required": False,
         "help_text": "",
     }
+
+
+@pytest.mark.parametrize("attrs", ['"{}"', '""', "null"])
+def test_fields_reject_invalid_attrs(app, record, attrs: str):
+    url = reverse("admin:hope_flex_fields_flexfield_change", args=[record.pk])
+    form = app.get(url).forms["flexfield_form"]
+    form["attrs"] = attrs
+
+    res = form.submit()
+
+    assert res.context["adminform"].form.errors == {"attrs": ["Attributes must be a JSON object."]}
+    record.refresh_from_db()
+    assert record.attrs == {}
+
+
+def test_fields_clear_attrs(app, record):
+    record.attrs = '{"min_value": 2}'
+    record.save(update_fields=["attrs"])
+
+    url = reverse("admin:hope_flex_fields_flexfield_change", args=[record.pk])
+    form = app.get(url).forms["flexfield_form"]
+    form["attrs"] = ""
+
+    assert form.submit().status_code == 302
+    record.refresh_from_db()
+    assert record.attrs == {}
 
 
 def test_test_method_exception_handling(app):
